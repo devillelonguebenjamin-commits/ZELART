@@ -37,8 +37,8 @@ const LIBELLE_ETAT: Record<string, string> = {
 const LIBELLE_POSE: Record<string, string> = {
   VSP: "vernis semi-permanent",
   GAINAGE: "gainage",
-  GEL_X: "Gel X",
-  POP_IT: "Pop-it",
+  GEL_X: "rallongement Gel X",
+  POP_IT: "rallongement Pop-it",
   RALLONGEMENT: "Rallongement",
 };
 
