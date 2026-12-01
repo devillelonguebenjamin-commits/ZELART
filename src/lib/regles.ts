@@ -24,19 +24,35 @@ export const ETATS_ONGLES: { id: EtatOngles; libelle: string; description: strin
   },
 ];
 
-// Ce que la cliente peut déclarer porter. Gel X et Pop-it ne se distinguent
-// plus : la cliente ne sait pas toujours lequel elle porte, et c'est Zélia qui
-// tranche sur place. Les deux valeurs restent dans l'énumération pour
-// l'historique, mais ne se proposent plus.
+// Ce que la cliente peut déclarer porter.
+//
+// Le catalogue ne connaît qu'un « Rallongement » : c'est Zélia qui choisit la
+// technique pour une nouvelle pose. Mais une cliente qui revient sait ce
+// qu'elle porte, et les deux techniques ne se traitent pas pareil : le Gel X
+// ne se remplit pas, il se retire et se repose ; le Pop-it se remplit. Elle
+// déclare donc « Rallongement Gel X » ou « Rallongement Pop-it », et ses
+// options en découlent. La valeur RALLONGEMENT seule ne se propose plus ici :
+// elle ne dit pas ce qu'il faut faire.
 export const TYPES_POSE: { id: TypePose; libelle: string }[] = [
   { id: "VSP", libelle: "Vernis semi-permanent" },
   { id: "GAINAGE", libelle: "Gainage" },
-  { id: "RALLONGEMENT", libelle: "Rallongement" },
+  { id: "GEL_X", libelle: "Rallongement Gel X" },
+  { id: "POP_IT", libelle: "Rallongement Pop-it" },
 ];
 
-// Un remplissage suppose une pose que Zélia a elle-même réalisée, et que la
-// technique s'y prête. Pour un rallongement, la cliente peut le demander : si la
-// technique portée ne se remplit pas, Zélia le voit sur place.
+/**
+ * Technique du catalogue correspondant à ce que la cliente porte : les deux
+ * rallongements se déposent et se remplissent avec les prestations
+ * « Rallongement ».
+ */
+export function techniqueCatalogue(typeActuel: TypePose | null): TypePose | null {
+  if (typeActuel === "GEL_X" || typeActuel === "POP_IT") return "RALLONGEMENT";
+  return typeActuel;
+}
+
+// Un remplissage suppose une pose que Zélia a elle-même réalisée, et une
+// technique qui s'y prête : gainage ou rallongement Pop-it. Le Gel X ne se
+// remplit jamais. RALLONGEMENT reste accepté pour une ancienne déclaration.
 export function remplissageAutorise(
   etat: EtatOngles | null,
   typeActuel: TypePose | null
@@ -109,7 +125,7 @@ export function motifDepose(
     return "je ne reprends pas une pose réalisée par une autre prothésiste : elle sera retirée avant la nouvelle.";
   }
   if (typeActuel === "GEL_X") {
-    return "les capsules Gel X se retirent, elles ne se remplissent pas.";
+    return "un rallongement Gel X ne se remplit pas : il est retiré, puis reposé.";
   }
   if (typeActuel === "VSP") {
     return "votre vernis semi-permanent est retiré avant la nouvelle pose.";
@@ -128,11 +144,14 @@ export function prestationProposee(
   if (prestation.typeActe === "DEPOSE") {
     // Une dépose seule reste réservable, mais seulement celle qui correspond à
     // la technique portée : les tarifs diffèrent d'une dépose à l'autre.
-    return aUnePose(etat) && prestation.typePose === typeActuel;
+    return aUnePose(etat) && prestation.typePose === techniqueCatalogue(typeActuel);
   }
 
   if (prestation.typeActe === "REMPLISSAGE") {
-    return remplissageAutorise(etat, typeActuel) && prestation.typePose === typeActuel;
+    return (
+      remplissageAutorise(etat, typeActuel) &&
+      prestation.typePose === techniqueCatalogue(typeActuel)
+    );
   }
 
   return true;
@@ -143,6 +162,7 @@ export function trouverDepose<T extends PrestationRegle>(
   prestations: T[],
   typeActuel: TypePose | null
 ): T | null {
-  if (!typeActuel) return null;
-  return prestations.find((p) => p.typeActe === "DEPOSE" && p.typePose === typeActuel) ?? null;
+  const technique = techniqueCatalogue(typeActuel);
+  if (!technique) return null;
+  return prestations.find((p) => p.typeActe === "DEPOSE" && p.typePose === technique) ?? null;
 }
